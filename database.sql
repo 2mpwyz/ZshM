@@ -91,6 +91,13 @@ CREATE POLICY "Managers can read all profiles" ON public.user_profiles
   );
 
 -- Complaints RLS Policies
+-- Drop existing policies first
+DROP POLICY IF EXISTS "Users can read own complaints" ON public.complaints;
+DROP POLICY IF EXISTS "Anyone can submit complaint" ON public.complaints;
+DROP POLICY IF EXISTS "Users can update own complaints" ON public.complaints;
+DROP POLICY IF EXISTS "Managers can read all complaints" ON public.complaints;
+DROP POLICY IF EXISTS "Managers can update all complaints" ON public.complaints;
+
 -- Users can read their own complaints
 CREATE POLICY "Users can read own complaints" ON public.complaints
   FOR SELECT
@@ -316,6 +323,12 @@ CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON public.notifications(
 -- ============================================================================
 ALTER TABLE public.tasks ENABLE ROW LEVEL SECURITY;
 
+-- Drop existing policies first
+DROP POLICY IF EXISTS "Managers can read all tasks" ON public.tasks;
+DROP POLICY IF EXISTS "Managers can create tasks" ON public.tasks;
+DROP POLICY IF EXISTS "Managers can update all tasks" ON public.tasks;
+DROP POLICY IF EXISTS "Service providers can read assigned tasks" ON public.tasks;
+
 -- Managers can read all tasks
 CREATE POLICY "Managers can read all tasks" ON public.tasks
   FOR SELECT
@@ -360,6 +373,11 @@ CREATE POLICY "Service providers can read assigned tasks" ON public.tasks
 -- RLS POLICIES FOR NOTIFICATIONS TABLE
 -- ============================================================================
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+
+-- Drop existing policies first
+DROP POLICY IF EXISTS "Users can read own notifications" ON public.notifications;
+DROP POLICY IF EXISTS "System can insert notifications" ON public.notifications;
+DROP POLICY IF EXISTS "Users can update own notifications" ON public.notifications;
 
 -- Users can read their own notifications
 CREATE POLICY "Users can read own notifications" ON public.notifications
