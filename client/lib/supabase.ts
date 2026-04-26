@@ -53,6 +53,9 @@ export interface Task {
   due_date: string | null
   estimated_time: string | null
   payment_terms: string | null
+  attachments: Array<{id: string; name: string; type: string; size: number}>
+  is_from_complaint: boolean
+  budget: number | null
   created_by: string
   created_at: string
   updated_at: string
