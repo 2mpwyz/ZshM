@@ -40,9 +40,11 @@ import {
   Users,
   Copy,
   Loader,
+  Tag,
 } from "lucide-react";
 import { supabase, Task as TaskType, Complaint } from "../lib/supabase";
 import { toast } from "../hooks/use-toast";
+import FileUploadZone, { FileAttachment } from "../components/FileUploadZone";
 
 interface TaskUI extends TaskType {
   // Extended UI properties for display
@@ -95,7 +97,11 @@ const TasksPage: React.FC = () => {
     dueDate: "",
     estimatedTime: "",
     paymentTerms: "",
+    budget: "",
   });
+
+  // File attachments state
+  const [fileAttachments, setFileAttachments] = useState<FileAttachment[]>([]);
 
   // Data state
   const [tasks, setTasks] = useState<TaskUI[]>([]);
@@ -283,6 +289,15 @@ const TasksPage: React.FC = () => {
                `${a.email}` === formData.assignee
       );
 
+      // Prepare attachments data (using same URLs from complaint, not copying)
+      const attachmentsData = fileAttachments.map((att) => ({
+        id: att.id,
+        name: att.name,
+        type: att.type,
+        size: att.size,
+        url: att.url,
+      }));
+
       // Create task in Supabase
       const taskData = {
         complaint_id: selectedComplaint?.id || null,
@@ -297,6 +312,9 @@ const TasksPage: React.FC = () => {
         due_date: formData.dueDate || null,
         estimated_time: formData.estimatedTime || null,
         payment_terms: formData.paymentTerms || null,
+        attachments: attachmentsData,
+        is_from_complaint: selectedComplaint !== null,
+        budget: formData.budget ? parseFloat(formData.budget) : null,
         created_by: currentUser?.id,
       };
 
@@ -327,7 +345,9 @@ const TasksPage: React.FC = () => {
         dueDate: "",
         estimatedTime: "",
         paymentTerms: "",
+        budget: "",
       });
+      setFileAttachments([]);
       setSelectedComplaint(null);
     } catch (error) {
       console.error("Error creating task:", error);
@@ -350,6 +370,21 @@ const TasksPage: React.FC = () => {
       description: complaint.description,
       priority: complaint.priority as any,
     }));
+
+    // Auto-populate attachments from complaint
+    // Use the same URLs from database, don't create new copies
+    if (complaint.attachments && complaint.attachments.length > 0) {
+      const complaintAttachments: FileAttachment[] = complaint.attachments.map(
+        (att: any, index: number) => ({
+          id: `complaint-att-${complaint.id}-${index}`,
+          name: att.name || "Attachment",
+          type: att.type || "file",
+          size: att.size || 0,
+          url: att.url || att, // Use URL if available, or the att value itself if it's a string URL
+        })
+      );
+      setFileAttachments(complaintAttachments);
+    }
   };
 
   const handleAcceptComplaint = async (complaint: Complaint) => {
@@ -870,12 +905,39 @@ const TasksPage: React.FC = () => {
                     </div>
 
                     <div className="space-y-2">
-                      <Label>Attachments</Label>
-                      <div className="border-2 border-dashed border-sheraton-gold rounded-lg p-6 text-center hover:bg-sheraton-cream transition-colors">
-                        <p className="text-sm text-muted-foreground">
-                          Drag and drop files here or click to upload
+                      <Label>Budget Allocation</Label>
+                      <Input
+                        type="number"
+                        placeholder="e.g., 500.00"
+                        value={formData.budget}
+                        onChange={(e) => handleFormChange("budget", e.target.value)}
+                        step="0.01"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        The budget allocated to complete this task
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Attachments & Media</Label>
+                      <FileUploadZone
+                        attachments={fileAttachments}
+                        onAddAttachments={(newAttachments) =>
+                          setFileAttachments((prev) => [...prev, ...newAttachments])
+                        }
+                        onRemoveAttachment={(id) =>
+                          setFileAttachments((prev) =>
+                            prev.filter((att) => att.id !== id)
+                          )
+                        }
+                        maxFiles={10}
+                        maxSizeMB={50}
+                      />
+                      {selectedComplaint && fileAttachments.length > 0 && (
+                        <p className="text-xs text-blue-600 mt-2">
+                          ✓ {fileAttachments.length} attachment(s) from complaint auto-populated
                         </p>
-                      </div>
+                      )}
                     </div>
 
                     <Button
@@ -1005,9 +1067,17 @@ const TasksPage: React.FC = () => {
                           {getStatusIcon(task.status)}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-semibold text-sheraton-gold uppercase tracking-wide">
-                            {task.id}
-                          </p>
+                          <div className="flex items-center gap-2 mb-1">
+                            <p className="text-xs font-semibold text-sheraton-gold uppercase tracking-wide">
+                              {task.id}
+                            </p>
+                            {(task as any).is_from_complaint && (
+                              <Badge className="bg-orange-100 text-orange-800 text-xs">
+                                <Tag className="h-3 w-3 mr-1" />
+                                From Complaint
+                              </Badge>
+                            )}
+                          </div>
                           <h3 className="font-bold text-sheraton-navy mt-1 line-clamp-2 hover:text-sheraton-gold transition-colors">
                             {task.title}
                           </h3>
@@ -1049,6 +1119,12 @@ const TasksPage: React.FC = () => {
                           <span className="font-semibold text-gray-900">{task.estimated_time}</span>
                         </div>
                       )}
+                      {(task as any).budget && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-gray-500 text-xs font-medium">BUDGET</span>
+                          <span className="font-semibold text-green-700">${parseFloat((task as any).budget).toFixed(2)}</span>
+                        </div>
+                      )}
                       {task.assigned_category && (
                         <div className="flex justify-between items-center">
                           <span className="text-gray-500 text-xs font-medium">TYPE</span>
@@ -1057,10 +1133,14 @@ const TasksPage: React.FC = () => {
                           </Badge>
                         </div>
                       )}
-                      <div className="flex justify-between items-center">
-                        <span className="text-gray-500 text-xs font-medium">CATEGORY</span>
-                        <span className="font-semibold text-gray-900">{task.assigned_category || "N/A"}</span>
-                      </div>
+                      {(task as any).attachments && (task as any).attachments.length > 0 && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-gray-500 text-xs font-medium">ATTACHMENTS</span>
+                          <Badge variant="outline" className="text-xs">
+                            {(task as any).attachments.length} file(s)
+                          </Badge>
+                        </div>
+                      )}
                     </div>
 
                     {/* Action Buttons */}
