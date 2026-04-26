@@ -352,6 +352,66 @@ const TasksPage: React.FC = () => {
     }));
   };
 
+  const handleAcceptComplaint = async (complaint: Complaint) => {
+    setIsSubmitting(true);
+    try {
+      // 1. Update complaint status to acknowledged
+      const { error: updateError } = await supabase
+        .from("complaints")
+        .update({ status: "acknowledged" })
+        .eq("id", complaint.id);
+
+      if (updateError) throw updateError;
+
+      // 2. Create notification for the guest
+      if (complaint.user_id) {
+        const { error: notificationError } = await supabase
+          .from("notifications")
+          .insert([
+            {
+              user_id: complaint.user_id,
+              complaint_id: complaint.id,
+              type: "complaint_acknowledged",
+              message: "Your complaint has been received. Help is on the way!",
+              is_read: false,
+            },
+          ]);
+
+        if (notificationError) {
+          console.error("Failed to create notification:", notificationError);
+        }
+      }
+
+      // 3. Select complaint and prefill form
+      handleSelectComplaint(complaint);
+
+      // 4. Update local complaints list to remove this one
+      setComplaints((prev) => prev.filter((c) => c.id !== complaint.id));
+
+      toast({
+        title: "Success",
+        description: "Complaint acknowledged. Guest has been notified.",
+      });
+
+      // Scroll to form
+      setTimeout(() => {
+        const formElement = document.querySelector('[data-task-form]');
+        if (formElement) {
+          formElement.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }, 100);
+    } catch (error) {
+      console.error("Error accepting complaint:", error);
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to acknowledge complaint",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleSendMessage = () => {
     if (!chatMessage.trim() || !selectedTask) return;
 
@@ -508,12 +568,11 @@ const TasksPage: React.FC = () => {
                     {complaints.map((complaint) => (
                       <div
                         key={complaint.id}
-                        className={`p-4 border rounded-lg cursor-pointer transition-all hover:shadow-md ${
+                        className={`p-4 border rounded-lg transition-all ${
                           selectedComplaint?.id === complaint.id
                             ? "border-orange-500 bg-orange-100 shadow-md"
                             : "border-orange-200 hover:border-orange-400"
                         }`}
-                        onClick={() => handleSelectComplaint(complaint)}
                       >
                         <div className="flex items-start justify-between mb-2">
                           <h4 className="font-semibold text-sheraton-navy">
@@ -548,16 +607,15 @@ const TasksPage: React.FC = () => {
                             {new Date(complaint.created_at).toLocaleDateString()}
                           </p>
                         </div>
-                        {selectedComplaint?.id === complaint.id && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="mt-3 w-full bg-orange-600 text-white hover:bg-orange-700"
-                          >
-                            <Copy className="h-3 w-3 mr-1" />
-                            Selected
-                          </Button>
-                        )}
+                        <Button
+                          size="sm"
+                          onClick={() => handleAcceptComplaint(complaint)}
+                          disabled={isSubmitting}
+                          className="mt-3 w-full bg-orange-600 text-white hover:bg-orange-700"
+                        >
+                          <CheckCircle className="h-3 w-3 mr-1" />
+                          {selectedComplaint?.id === complaint.id ? "Acknowledged" : "Accept & Acknowledge"}
+                        </Button>
                       </div>
                     ))}
                   </div>
@@ -574,7 +632,89 @@ const TasksPage: React.FC = () => {
               </Card>
             )}
 
-            <Card>
+            {selectedComplaint && (
+              <Card className="border-2 border-orange-400 bg-gradient-to-br from-orange-50 to-white">
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <CardTitle className="flex items-center gap-2 text-orange-700">
+                        <CheckCircle className="h-5 w-5" />
+                        Acknowledged Complaint
+                      </CardTitle>
+                      <p className="text-sm text-muted-foreground mt-2">
+                        This complaint will be converted to a task below
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setSelectedComplaint(null)}
+                      className="text-gray-400 hover:text-gray-600"
+                    >
+                      ✕
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Issue Type</p>
+                      <p className="font-semibold text-sheraton-navy">{selectedComplaint.complaint_type}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Priority</p>
+                      <Badge
+                        className={`capitalize ${
+                          selectedComplaint.priority === "urgent"
+                            ? "bg-red-500"
+                            : selectedComplaint.priority === "high"
+                              ? "bg-orange-500"
+                              : selectedComplaint.priority === "medium"
+                                ? "bg-yellow-500"
+                                : "bg-blue-500"
+                        }`}
+                      >
+                        {selectedComplaint.priority}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Guest Name</p>
+                    <p className="font-semibold text-sheraton-navy">{selectedComplaint.guest_name}</p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Room Number</p>
+                      <p className="font-semibold text-sheraton-navy">{selectedComplaint.room_number}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Filed Date</p>
+                      <p className="font-semibold text-sheraton-navy">
+                        {new Date(selectedComplaint.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Description</p>
+                    <p className="text-sm text-gray-700 bg-white p-3 rounded border border-orange-200">
+                      {selectedComplaint.description}
+                    </p>
+                  </div>
+
+                  {selectedComplaint.email && (
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Guest Email</p>
+                      <p className="text-sm text-gray-600">{selectedComplaint.email}</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            <Card data-task-form>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <PlusCircle className="h-5 w-5 text-sheraton-gold" />

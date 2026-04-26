@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, Crown } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { supabase } from "../lib/supabase";
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -43,13 +44,30 @@ const LoginPage: React.FC = () => {
 
     setIsLoading(true);
     try {
-      // TODO: Add API call to authenticate user
-      // For now, just redirect to profile page after a brief delay
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: formData.email,
+        password: formData.password,
+      });
+
+      if (error) {
+        setErrors({
+          submit: error.message || "Login failed. Please try again.",
+        });
+        return;
+      }
+
+      if (!data.user) {
+        setErrors({
+          submit: "Failed to log in. Please try again.",
+        });
+        return;
+      }
+
+      // Successfully logged in, navigate to profile
       navigate("/profile");
     } catch (error) {
       setErrors({
-        submit: "Login failed. Please try again.",
+        submit: error instanceof Error ? error.message : "Login failed. Please try again.",
       });
     } finally {
       setIsLoading(false);
