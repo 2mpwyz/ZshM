@@ -45,6 +45,7 @@ import {
 import { supabase, Task as TaskType, Complaint } from "../lib/supabase";
 import { toast } from "../hooks/use-toast";
 import FileUploadZone, { FileAttachment } from "../components/FileUploadZone";
+import AttachmentList from "../components/AttachmentList";
 
 interface TaskUI extends TaskType {
   // Extended UI properties for display
@@ -1134,11 +1135,11 @@ const TasksPage: React.FC = () => {
                         </div>
                       )}
                       {(task as any).attachments && (task as any).attachments.length > 0 && (
-                        <div className="flex justify-between items-center">
-                          <span className="text-gray-500 text-xs font-medium">ATTACHMENTS</span>
-                          <Badge variant="outline" className="text-xs">
-                            {(task as any).attachments.length} file(s)
-                          </Badge>
+                        <div className="pt-2 border-t mt-3">
+                          <AttachmentList
+                            attachments={(task as any).attachments}
+                            compact={true}
+                          />
                         </div>
                       )}
                     </div>
