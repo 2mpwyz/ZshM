@@ -488,6 +488,8 @@ const Header = () => {
                             <div className="mt-1">
                               {notification.type === "complaint_filed" ? (
                                 <AlertCircle className="h-4 w-4 text-orange-600" />
+                              ) : notification.type === "complaint_acknowledged" ? (
+                                <CheckCircle2 className="h-4 w-4 text-green-600" />
                               ) : (
                                 <CheckCircle2 className="h-4 w-4 text-green-600" />
                               )}
@@ -496,9 +498,11 @@ const Header = () => {
                               <p className="text-sm font-medium text-foreground">
                                 {notification.type === "complaint_filed"
                                   ? "New Complaint"
-                                  : notification.type === "task_assigned"
-                                    ? "Task Assigned"
-                                    : "Task Update"}
+                                  : notification.type === "complaint_acknowledged"
+                                    ? "Complaint Acknowledged"
+                                    : notification.type === "task_assigned"
+                                      ? "Task Assigned"
+                                      : "Task Update"}
                               </p>
                               <p className="text-xs text-muted-foreground line-clamp-2">
                                 {notification.message}

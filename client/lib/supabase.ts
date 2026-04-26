@@ -33,7 +33,7 @@ export interface Complaint {
   complaint_type: string
   description: string
   priority: 'low' | 'medium' | 'high' | 'urgent'
-  status: 'open' | 'in_progress' | 'resolved' | 'closed'
+  status: 'open' | 'acknowledged' | 'in_progress' | 'resolved' | 'closed'
   attachments: string[]
   created_at: string
   updated_at: string
@@ -63,7 +63,7 @@ export interface Notification {
   user_id: string
   complaint_id: string | null
   task_id: string | null
-  type: 'complaint_filed' | 'task_created' | 'task_updated' | 'task_assigned'
+  type: 'complaint_filed' | 'complaint_acknowledged' | 'task_created' | 'task_updated' | 'task_assigned'
   message: string
   is_read: boolean
   created_at: string

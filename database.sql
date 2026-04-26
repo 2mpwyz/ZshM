@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS public.complaints (
   complaint_type VARCHAR(100) NOT NULL,
   description TEXT NOT NULL,
   priority VARCHAR(20) NOT NULL DEFAULT 'medium' CHECK (priority IN ('low', 'medium', 'high', 'urgent')),
-  status VARCHAR(50) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'resolved', 'closed')),
+  status VARCHAR(50) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'acknowledged', 'in_progress', 'resolved', 'closed')),
   attachments JSONB DEFAULT '[]'::jsonb,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
@@ -298,7 +298,7 @@ CREATE TABLE IF NOT EXISTS public.notifications (
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   complaint_id UUID REFERENCES public.complaints(id) ON DELETE CASCADE,
   task_id UUID REFERENCES public.tasks(id) ON DELETE CASCADE,
-  type VARCHAR(50) NOT NULL CHECK (type IN ('complaint_filed', 'task_created', 'task_updated', 'task_assigned')),
+  type VARCHAR(50) NOT NULL CHECK (type IN ('complaint_filed', 'complaint_acknowledged', 'task_created', 'task_updated', 'task_assigned')),
   message TEXT NOT NULL,
   is_read BOOLEAN DEFAULT false,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
