@@ -46,6 +46,7 @@ import { supabase, Task as TaskType, Complaint } from "../lib/supabase";
 import { toast } from "../hooks/use-toast";
 import FileUploadZone, { FileAttachment } from "../components/FileUploadZone";
 import AttachmentList from "../components/AttachmentList";
+import { useFileUpload } from "../hooks/useFileUpload";
 
 interface TaskUI extends TaskType {
   // Extended UI properties for display
@@ -69,6 +70,7 @@ interface Message {
 const TasksPage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { linkToTask, getTaskAttachments } = useFileUpload();
 
   // Determine active tab from URL path
   const getTabFromPath = () => {
@@ -86,6 +88,7 @@ const TasksPage: React.FC = () => {
   const [chatMessage, setChatMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [taskAttachments, setTaskAttachments] = useState<Map<string, FileAttachment[]>>(new Map());
 
   // Form state
   const [formData, setFormData] = useState({
@@ -173,6 +176,18 @@ const TasksPage: React.FC = () => {
 
         if (tasksError) throw tasksError;
         setTasks(tasksData || []);
+
+        // Load attachments for all tasks
+        if (tasksData && tasksData.length > 0) {
+          const attachmentsMap = new Map<string, FileAttachment[]>();
+
+          for (const task of tasksData) {
+            const attachments = await getTaskAttachments(task.id);
+            attachmentsMap.set(task.id, attachments as FileAttachment[]);
+          }
+
+          setTaskAttachments(attachmentsMap);
+        }
       } catch (error) {
         console.error("Error loading data:", error);
         toast({
@@ -186,7 +201,7 @@ const TasksPage: React.FC = () => {
     };
 
     loadData();
-  }, []);
+  }, [getTaskAttachments]);
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
@@ -290,16 +305,7 @@ const TasksPage: React.FC = () => {
                `${a.email}` === formData.assignee
       );
 
-      // Prepare attachments data (using same URLs from complaint, not copying)
-      const attachmentsData = fileAttachments.map((att) => ({
-        id: att.id,
-        name: att.name,
-        type: att.type,
-        size: att.size,
-        url: att.url,
-      }));
-
-      // Create task in Supabase
+      // Create task in Supabase (without attachments - we'll link them separately)
       const taskData = {
         complaint_id: selectedComplaint?.id || null,
         title: formData.title,
@@ -313,15 +319,28 @@ const TasksPage: React.FC = () => {
         due_date: formData.dueDate || null,
         estimated_time: formData.estimatedTime || null,
         payment_terms: formData.paymentTerms || null,
-        attachments: attachmentsData,
         is_from_complaint: selectedComplaint !== null,
         budget: formData.budget ? parseFloat(formData.budget) : null,
         created_by: currentUser?.id,
       };
 
-      const { error } = await supabase.from("tasks").insert([taskData]);
+      const { data: createdTask, error: taskError } = await supabase
+        .from("tasks")
+        .insert([taskData])
+        .select()
+        .single();
 
-      if (error) throw error;
+      if (taskError) throw taskError;
+
+      // Link attachments to the task
+      if (createdTask && fileAttachments.length > 0) {
+        for (const attachment of fileAttachments) {
+          const success = await linkToTask(attachment.attachmentId, createdTask.id);
+          if (!success) {
+            console.warn(`Failed to link attachment ${attachment.attachmentId} to task`);
+          }
+        }
+      }
 
       toast({
         title: "Success",
@@ -1134,10 +1153,10 @@ const TasksPage: React.FC = () => {
                           </Badge>
                         </div>
                       )}
-                      {(task as any).attachments && (task as any).attachments.length > 0 && (
+                      {taskAttachments.get(task.id) && taskAttachments.get(task.id)!.length > 0 && (
                         <div className="pt-2 border-t mt-3">
                           <AttachmentList
-                            attachments={(task as any).attachments}
+                            attachments={taskAttachments.get(task.id)!}
                             compact={true}
                           />
                         </div>

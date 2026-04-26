@@ -24,6 +24,21 @@ export interface UserProfile {
   updated_at: string
 }
 
+export interface Attachment {
+  id: string
+  user_id: string
+  filename: string
+  original_name: string
+  file_size: number
+  mime_type: string
+  b2_url: string
+  b2_file_id?: string
+  file_type: 'image' | 'video' | 'file' | 'audio'
+  is_public: boolean
+  created_at: string
+  updated_at: string
+}
+
 export interface Complaint {
   id: string
   user_id: string | null
@@ -34,7 +49,7 @@ export interface Complaint {
   description: string
   priority: 'low' | 'medium' | 'high' | 'urgent'
   status: 'open' | 'acknowledged' | 'in_progress' | 'resolved' | 'closed'
-  attachments: string[]
+  attachments?: string[] // Deprecated - use complaint_attachments table
   created_at: string
   updated_at: string
 }
@@ -53,7 +68,7 @@ export interface Task {
   due_date: string | null
   estimated_time: string | null
   payment_terms: string | null
-  attachments: Array<{id: string; name: string; type: string; size: number}>
+  attachments?: Array<{id: string; name: string; type: string; size: number}> // Deprecated - use task_attachments table
   is_from_complaint: boolean
   budget: number | null
   created_by: string
